@@ -434,6 +434,8 @@ async function scanDocuments() {
 app.use('/', setupRoutes);
 const authRoutes = require('./routes/auth');
 const ragRoutes = require('./routes/rag');
+const agentRoutes = require('./routes/agent');
+app.use('/', agentRoutes);
 
 // Mount RAG routes if enabled
 if (process.env.RAG_SERVICE_ENABLED === 'true') {

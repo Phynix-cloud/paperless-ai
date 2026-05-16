@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Agent - Paperless-AI</title>
+    <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body class="h-full">
+    <button id="themeToggle" class="theme-toggle">
+        <i class="fas fa-moon"></i>
+    </button>
+
+    <div class="layout-container">
+        <button id="mobileMenuButton" class="mobile-menu-button">
+            <i class="fas fa-bars"></i>
+        </button>
+        <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <img src="/favicon.ico" class="no-invert" alt="Paperless AI Logo" style="height: 60px;">
+                <h1 class="brand-title">Paperless-AI<small style="display: block;"><%= version %></small></h1>
+            </div>
+            <nav class="sidebar-nav">
+                <ul>
+                    <li><a href="/dashboard" class="sidebar-link"><i class="fas fa-home"></i><span>Dashboard</span></a></li>
+                    <li><a href="/manual" class="sidebar-link"><i class="fas fa-file-alt"></i><span>Manual</span></a></li>
+                    <li><a href="/chat" class="sidebar-link"><i class="fa-solid fa-comment"></i><span>Chat</span></a></li>
+                    <li><a href="/rag" class="sidebar-link"><i class="fa-solid fa-comment"></i><span>RAG Chat</span></a></li>
+                    <li><a href="/playground" class="sidebar-link"><i class="fa-solid fa-flask-vial"></i><span>Playground</span></a></li>
+                    <li><a href="/history" class="sidebar-link"><i class="fa-solid fa-clock-rotate-left"></i><span>History</span></a></li>
+                    <li><a href="/agent" class="sidebar-link active"><i class="fa-solid fa-robot"></i><span>PDF Agent</span></a></li>
+                    <li><a href="/settings" class="sidebar-link"><i class="fas fa-cog"></i><span>Settings</span></a></li>
+                    <li><a href="/logout" class="sidebar-link"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <div class="content-wrapper">
+                <div class="content-header flex items-center justify-between">
+                    <h2 class="content-title">PDF Agent</h2>
+                    <div class="flex items-center gap-3">
+                        <!-- Integration status badges -->
+                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium <%= googleDriveConfigured ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500' %>">
+                            <i class="fab fa-google-drive"></i>
+                            Google Drive <%= googleDriveConfigured ? 'Connected' : 'Not configured' %>
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium <%= notionConfigured ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500' %>">
+                            <i class="fas fa-database"></i>
+                            Notion <%= notionConfigured ? 'Connected' : 'Not configured' %>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="card-grid" style="grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+
+                    <!-- Process Document Card -->
+                    <div class="material-card" style="grid-column: span 2;">
+                        <h3 class="card-title" style="margin-bottom: 1rem;">
+                            <i class="fa-solid fa-robot mr-2 text-blue-500"></i>
+                            Process a Document
+                        </h3>
+                        <p class="text-sm text-gray-500 mb-4">
+                            The agent will fetch the document from Paperless-NGX, use the LLM to extract structured metadata,
+                            upload the PDF to Google Drive, and save the result to Notion.
+                        </p>
+
+                        <div class="flex items-start gap-4">
+                            <div class="flex-1">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Document ID</label>
+                                <input
+                                    type="number"
+                                    id="documentIdInput"
+                                    placeholder="Enter Paperless document ID..."
+                                    min="1"
+                                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                            </div>
+                            <% if (recentDocuments && recentDocuments.length > 0) { %>
+                            <div class="flex-1">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Or pick a recent document</label>
+                                <select
+                                    id="docSelect"
+                                    onchange="document.getElementById('documentIdInput').value = this.value"
+                                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option value="">-- Select --</option>
+                                    <% recentDocuments.forEach(doc => { %>
+                                    <option value="<%= doc.id %>">#<%= doc.id %> — <%= doc.title.substring(0, 60) %><%= doc.title.length > 60 ? '…' : '' %></option>
+                                    <% }); %>
+                                </select>
+                            </div>
+                            <% } %>
+                            <div class="flex items-end">
+                                <button
+                                    id="runAgentBtn"
+                                    onclick="runAgent()"
+                                    class="flex items-center gap-2 bg-blue-500 hover:bg-blue-600 text-white px-5 py-2 rounded-lg transition-colors text-sm font-medium"
+                                >
+                                    <i class="fa-solid fa-play"></i>
+                                    Run Agent
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Log / Status Card -->
+                    <div class="material-card" style="grid-column: span 2; display: none;" id="resultCard">
+                        <h3 class="card-title mb-4">
+                            <i class="fa-solid fa-terminal mr-2 text-gray-500"></i>
+                            Agent Log
+                        </h3>
+
+                        <div id="agentStatus" class="mb-4 flex items-center gap-2">
+                            <div id="spinner" class="hidden">
+                                <svg class="animate-spin h-5 w-5 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                                </svg>
+                            </div>
+                            <span id="statusText" class="text-sm font-medium text-gray-700">Running...</span>
+                        </div>
+
+                        <div id="agentLog" class="bg-gray-900 text-green-400 rounded-lg p-4 text-xs font-mono overflow-auto" style="max-height: 320px; min-height: 120px;">
+                        </div>
+
+                        <!-- Result Summary -->
+                        <div id="resultSummary" class="hidden mt-5 grid grid-cols-2 gap-4">
+                            <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+                                <div class="text-xs font-medium text-green-700 mb-1">
+                                    <i class="fab fa-google-drive mr-1"></i>Google Drive
+                                </div>
+                                <a id="driveLink" href="#" target="_blank" class="text-sm text-blue-600 hover:underline break-all">—</a>
+                            </div>
+                            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                                <div class="text-xs font-medium text-blue-700 mb-1">
+                                    <i class="fas fa-database mr-1"></i>Notion Page
+                                </div>
+                                <a id="notionLink" href="#" target="_blank" class="text-sm text-blue-600 hover:underline break-all">—</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- How it works -->
+                    <div class="material-card" style="grid-column: span 2;">
+                        <h3 class="card-title mb-3">
+                            <i class="fa-solid fa-circle-info mr-2 text-gray-400"></i>
+                            How it works
+                        </h3>
+                        <div class="grid grid-cols-4 gap-4">
+                            <div class="text-center p-3">
+                                <div class="text-3xl mb-2">📄</div>
+                                <div class="text-sm font-medium">1. Fetch PDF</div>
+                                <div class="text-xs text-gray-500 mt-1">Downloads document content and PDF binary from Paperless-NGX</div>
+                            </div>
+                            <div class="text-center p-3">
+                                <div class="text-3xl mb-2">🤖</div>
+                                <div class="text-sm font-medium">2. LLM Analysis</div>
+                                <div class="text-xs text-gray-500 mt-1">Uses configured AI provider to extract title, tags, date, correspondent, and type</div>
+                            </div>
+                            <div class="text-center p-3">
+                                <div class="text-3xl mb-2">☁️</div>
+                                <div class="text-sm font-medium">3. Google Drive</div>
+                                <div class="text-xs text-gray-500 mt-1">Uploads the PDF to the configured Google Drive folder</div>
+                            </div>
+                            <div class="text-center p-3">
+                                <div class="text-3xl mb-2">📝</div>
+                                <div class="text-sm font-medium">4. Notion</div>
+                                <div class="text-xs text-gray-500 mt-1">Creates a structured database entry with all extracted metadata and the Drive link</div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Theme toggle (matches dashboard behaviour)
+        const themeToggle = document.getElementById('themeToggle');
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        themeToggle.addEventListener('click', () => {
+            const current = document.documentElement.getAttribute('data-theme');
+            const next = current === 'light' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', next);
+            localStorage.setItem('theme', next);
+        });
+
+        const mobileMenuBtn = document.getElementById('mobileMenuButton');
+        const sidebar = document.querySelector('.sidebar');
+        const overlay = document.getElementById('sidebarOverlay');
+        if (mobileMenuBtn) {
+            mobileMenuBtn.addEventListener('click', () => {
+                sidebar.classList.toggle('open');
+                overlay.classList.toggle('active');
+            });
+            overlay.addEventListener('click', () => {
+                sidebar.classList.remove('open');
+                overlay.classList.remove('active');
+            });
+        }
+
+        function appendLog(message, level = 'info') {
+            const el = document.getElementById('agentLog');
+            const ts = new Date().toLocaleTimeString();
+            const color = level === 'error' ? 'text-red-400' : level === 'success' ? 'text-green-300' : 'text-green-400';
+            el.innerHTML += `<div class="${color}">[${ts}] ${escapeHtml(message)}</div>`;
+            el.scrollTop = el.scrollHeight;
+        }
+
+        function escapeHtml(s) {
+            return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        }
+
+        async function runAgent() {
+            const docId = document.getElementById('documentIdInput').value.trim();
+            if (!docId) {
+                alert('Please enter a document ID.');
+                return;
+            }
+
+            const btn = document.getElementById('runAgentBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Running…';
+
+            const resultCard = document.getElementById('resultCard');
+            resultCard.style.display = '';
+            document.getElementById('agentLog').innerHTML = '';
+            document.getElementById('resultSummary').classList.add('hidden');
+            document.getElementById('spinner').classList.remove('hidden');
+            document.getElementById('statusText').textContent = 'Agent running…';
+
+            appendLog(`Starting agent for document #${docId}…`);
+
+            try {
+                const resp = await fetch('/api/agent/process', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ document_id: parseInt(docId) })
+                });
+                const data = await resp.json();
+
+                if (!resp.ok || !data.success) {
+                    throw new Error(data.error || 'Agent failed');
+                }
+
+                const result = data.result;
+                if (result.log) {
+                    result.log.forEach(entry => {
+                        appendLog(`[${entry.step}] ${entry.message}`);
+                    });
+                }
+
+                document.getElementById('spinner').classList.add('hidden');
+                document.getElementById('statusText').textContent = 'Agent completed successfully';
+                document.getElementById('statusText').classList.add('text-green-600');
+
+                const summary = document.getElementById('resultSummary');
+                summary.classList.remove('hidden');
+
+                const driveEl = document.getElementById('driveLink');
+                if (result.driveFileInfo && result.driveFileInfo.webViewLink) {
+                    driveEl.href = result.driveFileInfo.webViewLink;
+                    driveEl.textContent = result.driveFileInfo.name || 'Open in Drive';
+                } else {
+                    driveEl.textContent = result.driveFileInfo && result.driveFileInfo.skipped
+                        ? `Skipped: ${result.driveFileInfo.reason}`
+                        : 'No file uploaded';
+                    driveEl.removeAttribute('href');
+                }
+
+                const notionEl = document.getElementById('notionLink');
+                if (result.notionPage && result.notionPage.url) {
+                    notionEl.href = result.notionPage.url;
+                    notionEl.textContent = 'Open Notion page';
+                } else if (result.notionPage && result.notionPage.skipped) {
+                    notionEl.textContent = `Skipped: ${result.notionPage.reason}`;
+                    notionEl.removeAttribute('href');
+                } else {
+                    notionEl.textContent = '—';
+                    notionEl.removeAttribute('href');
+                }
+
+                appendLog('Done!', 'success');
+
+            } catch (err) {
+                appendLog(`Error: ${err.message}`, 'error');
+                document.getElementById('spinner').classList.add('hidden');
+                document.getElementById('statusText').textContent = 'Agent failed';
+                document.getElementById('statusText').classList.add('text-red-600');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-play"></i> Run Agent';
+            }
+        }
+    </script>
+</body>
+</html>
