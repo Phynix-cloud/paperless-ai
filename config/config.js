@@ -90,6 +90,18 @@ module.exports = {
   },
   customFields: process.env.CUSTOM_FIELDS || '',
   aiProvider: process.env.AI_PROVIDER || 'openai',
+  googleDrive: {
+    serviceAccount: (() => {
+      const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch { return null; }
+    })(),
+    folderId: process.env.GOOGLE_DRIVE_FOLDER_ID || ''
+  },
+  notion: {
+    apiKey: process.env.NOTION_API_KEY || '',
+    databaseId: process.env.NOTION_DATABASE_ID || ''
+  },
   scanInterval: process.env.SCAN_INTERVAL || '*/30 * * * *',
   useExistingData: process.env.USE_EXISTING_DATA || 'no',
   // Add limit functions to config
